@@ -1,0 +1,215 @@
+.yata-monitoring {
+
+    display: flex;
+    flex-direction: column;
+    gap: 2em;
+    width: 99%;
+
+}
+
+
+
+.yata-monitoring h1 {
+
+    margin-bottom: 24px;
+
+}
+
+
+
+.yata-monitoring-table-container {
+
+    display: flex;
+    flex-direction: column;
+    gap: 0.5em;
+
+}
+
+
+
+.yata-monitoring-table-header {
+
+
+    display: flex;
+    width: 99%;
+    align-items: center;
+    justify-content: space-between;
+
+}
+
+
+
+.yata-monitoring-table-scroll {
+
+    max-height: 50vh;
+    overflow-y: auto;
+    overflow-x: auto;
+
+}
+
+
+
+.yata-monitoring-table {
+
+    width: 99%;
+    max-width: none;
+    border: 1px solid #bebebe;
+    background: #fff;
+    table-layout: auto;
+    border-collapse: collapse;
+    border-spacing: 0;
+
+}
+
+
+
+.yata-monitoring-table thead th {
+
+    position: sticky;
+    top: 0;
+    z-index: 2;
+
+}
+
+
+
+.yata-monitoring-table th {
+
+    padding: 14px 16px;
+    border-bottom: 1px solid #bebebe;
+    background: #f6f7f7;
+    font-weight: 600;
+    width: 1%;
+    white-space: nowrap;
+
+}
+
+
+
+.yata-monitoring-table td {
+
+    padding: 14px 10px;
+    border-bottom: 1px solid #cdcdce;
+    vertical-align: middle;
+    text-align: center;
+    width: 1%;
+    white-space: nowrap;
+
+}
+
+
+
+.yata-monitoring-table tbody tr:last-child td {
+
+    border-bottom: 0;
+
+}
+
+
+
+.yata-monitoring-table a {
+
+    font-weight: 600;
+    text-decoration: none;
+
+}
+
+
+
+.yata-monitoring-table a {
+
+    font-weight: 600;
+    text-decoration: none;
+
+}
+
+
+
+.yata-monitoring-table a:hover, .yata-monitoring-table a:focus {
+
+    text-decoration: underline;
+
+}
+
+
+
+.yata-monitoring-status, .yata-monitoring-risk {
+
+    display: inline-flex;
+    align-items: center;
+    min-height: 24px;
+    padding: 2px 9px;
+    border-radius: 999px;
+    background: #f0f0f1;
+    color: #353a3f;
+    font-weight: 600;
+
+}
+
+
+
+.yata-monitoring-status--ok, .yata-monitoring-risk--low {
+
+    background: #36c46f;
+
+}
+
+
+
+.yata-monitoring-risk--medium {
+
+    background: #f09c01;
+
+}
+
+
+
+.yata-monitoring-status--ko, .yata-monitoring-risk--high {
+
+    background: #ce1515;
+
+}
+
+
+
+.btn {
+
+    padding: 3px 10px;
+    border: 1px solid #cdcdce;
+    cursor: pointer;
+
+}
+
+
+
+/* CONFIG PAGE */
+.add-server-row {
+
+    display: none;
+    background: rgb(230, 230, 230);
+
+}
+
+
+
+.add-server-row.display {
+
+    display: table-row;
+
+}
+
+
+
+#yata-server-message {
+
+    margin: 0;
+
+}
+
+
+
+#yata-server-message:empty {
+    
+    display: none;
+
+}
