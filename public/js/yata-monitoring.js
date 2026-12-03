@@ -182,8 +182,8 @@ document.addEventListener('DOMContentLoaded', () => {
             }
 
             add_server_to_table(result.data.server);
-            message.textContent = result.data.server;
             toggle_new_row(false);
+            message.textContent = result.data.message;
         } catch (error) {
             message.textContent = error.message;
         } finally {
