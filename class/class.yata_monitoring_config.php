@@ -88,7 +88,7 @@ class Yata_Monitoring_Config {
 
             if ($existing_id === $id)
             {
-                unset($server_data[$key]);
+                unset($server_data[$key]); // Retire le serveur du tableau
                 $server_found = true;
                 break;
             }
@@ -99,9 +99,9 @@ class Yata_Monitoring_Config {
             wp_send_json_error(['message' => 'Le serveur a pas été trouvé'], 404);
         }
 
+        Yata_Monitoring::yata_monitoring_cache_clear();
         $server_data = array_values($server_data);
         update_option('yata_monitoring_servers_data', $server_data);
-        Yata_Monitoring::yata_monitoring_cache_clear(); // Reset les datas pour que sa charge le nouveau
 
         wp_send_json_success([
             'message' => 'Le serveur a bien ete suprimmé',

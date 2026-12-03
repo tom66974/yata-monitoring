@@ -36,12 +36,37 @@ class Yata_Monitoring
     {
 
         delete_transient('yata_monitoring_sites');
+
+        $servers_data = get_option('yata_monitoring_servers_data', []);
+        if (!is_array($servers_data))
+        {
+            return;
+        }
+
+        foreach ($servers_data as $server)
+        {
+            if (!is_array($server) || empty($server['url']))
+            {
+                continue;
+            }
+
+            delete_transient(self::yata_monitoring_sites_cache_key($server['url']));
+        }
         
     }
 
 
+    // Retourne la clé du cache crypté en MD5
+    public static function yata_monitoring_sites_cache_key($server_url)
+    {
+
+        return 'yata_monitoring_sites_' . md5(untrailingslashit((string) $server_url));
+
+    }
+
+
     // Cree le cache
-    public static function yata_monitoring_cache($key, $data, $expiration = 3600)
+    public static function yata_monitoring_cache($key, $callback, $expiration = 3600)
     {
 
         $cached_data = get_transient($key);
@@ -51,6 +76,8 @@ class Yata_Monitoring
         {
             return $cached_data;
         }
+
+        $data = call_user_func($callback);
 
         if (is_array($data))
         {

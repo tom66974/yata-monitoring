@@ -31,7 +31,7 @@ class Yata_Monitoring_Sites
     public static function yata_monitoring_sites_get($server_url, $server_api_key)
     {
 
-        $cache_key = 'yata_monitoring_sites_' . untrailingslashit($server_url);
+        $cache_key = Yata_Monitoring::yata_monitoring_sites_cache_key($server_url);
 
         return Yata_Monitoring::yata_monitoring_cache($cache_key, function () use ($server_url, $server_api_key)
         {
@@ -103,6 +103,8 @@ class Yata_Monitoring_Sites
 
                 $sites[] = $new_site_data;
             }
+
+            return $sites;
         }, 1 * MINUTE_IN_SECONDS);
 
     }

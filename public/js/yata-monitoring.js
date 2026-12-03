@@ -87,7 +87,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const delete_btn = document.createElement('button');
         delete_btn.className = "btn yata-server-delete";
         delete_btn.dataset.id = server.id;
-        delete_btn.textContent = 'Supprimer';
+        delete_btn.textContent = "Supprimer";
 
         id_cell.textContent = server.id;
         url_cell.appendChild(link);
