@@ -11,12 +11,10 @@ document.addEventListener('DOMContentLoaded', () => {
 
 
     // Basculer l'affichage du menu d'ajout
-    function toggle_new_row(force_open = null)
+    function toggle_new_row()
     {
 
-        const should_open = force_open === null
-        ? !new_row.classList.contains('display')
-        : force_open;
+        const should_open = new_row.classList.contains('display') ? false : true;
 
         new_row.classList.toggle('display', should_open);
         message.textContent = '';
@@ -182,7 +180,7 @@ document.addEventListener('DOMContentLoaded', () => {
             }
 
             add_server_to_table(result.data.server);
-            toggle_new_row(false);
+            toggle_new_row();
             message.textContent = result.data.message;
         } catch (error) {
             message.textContent = error.message;
@@ -194,9 +192,9 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
 
-    // Listen les event de chaques buttons
-    open_btn.addEventListener('click', () => toggle_new_row(true));
-    close_btn.addEventListener('click', () => toggle_new_row(false));
+    // Listen les event de chaques button
+    open_btn.addEventListener('click', toggle_new_row);
+    close_btn.addEventListener('click', toggle_new_row);
     add_btn.addEventListener('click', handle_add);
 
     table_body.addEventListener('click', (event) => {

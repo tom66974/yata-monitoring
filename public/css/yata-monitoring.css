@@ -41,7 +41,7 @@
 
 .yata-monitoring-table-scroll {
 
-    max-height: 50vh;
+    max-height: 65vh;
     overflow-y: auto;
     overflow-x: auto;
 
@@ -211,5 +211,38 @@
 #yata-server-message:empty {
     
     display: none;
+
+}
+
+
+
+.pagination {
+
+    display: flex;
+    justify-content: center;
+    text-align: center;
+    margin-top: 10px;
+    width: 100%;
+
+}
+
+
+
+.pagination a {
+
+    padding: 5px 10px;
+    border: 1px solid #ccc;
+    margin: 0 2px;
+    text-decoration: none;
+    color: #333;
+
+}
+
+
+
+.pagination a.active {
+
+    background-color: #afafaf;
+    color: #fff;
 
 }

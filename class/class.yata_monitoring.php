@@ -35,32 +35,15 @@ class Yata_Monitoring
     public static function yata_monitoring_cache_clear()
     {
 
-        delete_transient('yata_monitoring_sites');
-
-        $servers_data = get_option('yata_monitoring_servers_data', []);
-        if (!is_array($servers_data))
-        {
-            return;
-        }
-
-        foreach ($servers_data as $server)
-        {
-            if (!is_array($server) || empty($server['url']))
-            {
-                continue;
-            }
-
-            delete_transient(self::yata_monitoring_sites_cache_key($server['url']));
-        }
+        delete_transient('yata_monitoring_installations');
         
     }
 
 
-    // Retourne la clé du cache crypté en MD5
-    public static function yata_monitoring_sites_cache_key($server_url)
+    public static function yata_monitoring_get_page_cache_key($page_number)
     {
-
-        return 'yata_monitoring_sites_' . md5(untrailingslashit((string) $server_url));
+    
+        return 'yata_monitoring_page_' . $page_number . '_cache';
 
     }
 

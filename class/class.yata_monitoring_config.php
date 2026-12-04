@@ -28,8 +28,6 @@ class Yata_Monitoring_Config {
             $server_data = [];
         }
 
-        print_r("test");
-
         foreach ($server_data as $existing_server)
         {
             $existing_url = isset($existing_server['url']) ? untrailingslashit((string) $existing_server['url']) : '';
