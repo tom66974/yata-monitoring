@@ -44,7 +44,7 @@ class Yata_Monitoring_Imports
     }
 
 
-    public static function yata_monitoring_imports_get(WP_REST_Request $request)
+    public static function yata_monitoring_imports_get()
     {
 
         $imports_data = get_option('yata_monitoring_imports_data', []);
@@ -84,15 +84,6 @@ class Yata_Monitoring_Imports
                     'type' => 'string',
                 ],
             ],
-        ]);
-
-        register_rest_route('yata-monitoring/v1', '/imports', [
-            'methods' => WP_REST_Server::READABLE,
-            'callback' => [__CLASS__, 'yata_monitoring_imports_get'],
-
-            'permission_callback' => function () {
-                return is_user_logged_in() && current_user_can('manage_options');
-            },
         ]);
 
     }

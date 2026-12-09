@@ -19,6 +19,7 @@ class Yata_Monitoring
         add_action('admin_menu', [__CLASS__, 'yata_monitoring_menu_page']);
         add_action('admin_enqueue_scripts', [__CLASS__, 'yata_monitoring_enqueue_scripts']);
         add_action('rest_api_init', ['Yata_Monitoring_Imports', 'yata_monitoring_imports_api_register']); // Endpoint pour import
+        add_action('rest_api_init', [__CLASS__, 'yata_monitoring_api_register']);
         add_action('yata_monitoring_daily_reset', [__CLASS__, 'yata_monitoring_daily_reset']);
         add_action('wp_ajax_yata_monitoring_add_server', ['Yata_Monitoring_Config', 'yata_monitoring_add_server']);
         add_action('wp_ajax_yata_monitoring_remove_server', ['Yata_Monitoring_Config', 'yata_monitoring_remove_server']);
@@ -31,11 +32,64 @@ class Yata_Monitoring
     }
 
 
+    // Crée le endpoint pour recup les donnes
+    public static function yata_monitoring_api_register()
+    {
+        
+        register_rest_route('yata-monitoring/v1', '/data', [
+            "method" => WP_REST_SERVER::READABLE,
+            "callback" => [__CLASS__, 'yata_monitoring_get_data'],
+            "permission" => "__return_true",
+        ]);
+    
+    }
+
+
+    // Renvoie toutes les donnees
+    public static function yata_monitoring_get_data()
+    {
+
+        $imports_data = get_option("yata_monitoring_imports_data", []);
+        if (!is_array($imports_data))
+        {
+            $imports_data = [];
+        }
+
+        $installations_data = get_transient('yata_monitoring_installations');
+        if (!is_array($installations_data))
+        {
+            $installations_data = [];
+        }
+
+        $updates_data = get_transient('yata_monitoring_updates');
+        if (!is_array($updates_data))
+        {
+            $updates_data = [];
+        }
+
+        $vulnerability_data = get_transient('yata_monitoring_vulnerability');
+        if (!is_array($vulnerability_data))
+        {
+            $vulnerability_data = [];
+        }
+
+        return [
+            'imports' => $imports_data,
+            'installations' => $installations_data,
+            'updates' => $updates_data,
+            'vulnerability' => $vulnerability_data,
+        ];
+
+    }
+
+
     // Vide le cache
     public static function yata_monitoring_cache_clear()
     {
 
         delete_transient('yata_monitoring_installations');
+        delete_transient('yata_monitoring_vulnerability');
+        delete_transient('yata_monitoring_updates');
         
     }
 
@@ -43,7 +97,7 @@ class Yata_Monitoring
     public static function yata_monitoring_get_page_cache_key($page_number)
     {
     
-        return 'yata_monitoring_page_' . $page_number . '_cache';
+        return 'yata_monitoring_page_' . $page_number;
 
     }
 

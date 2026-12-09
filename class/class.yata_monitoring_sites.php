@@ -3,7 +3,6 @@
 class Yata_Monitoring_Sites
 {
 
-
     // Appel via API pour recup les sites
     public static function yata_monitoring_sites_request($server_url, $endpoint, $server_api_key)
     {
@@ -27,18 +26,27 @@ class Yata_Monitoring_Sites
     }
 
 
-    // Recupere les installations d'un serveur
-    public static function yata_monitoring_installations_get($server_url, $server_api_key)
+    // Recupere le risk rank des installations
+    public static function yata_monitoring_vulnerability_order_get($installations)
     {
 
-        return Yata_Monitoring::yata_monitoring_cache('yata_monitoring_installations', function () use ($server_url, $server_api_key)
-        {
-            $all_installations = [];
+        $cache_key = 'yata_monitoring_vulnerability';
 
-            $installations = self::yata_monitoring_sites_request($server_url, '/api/modules/wp-toolkit/v1/installations?sortBy=ownerName', $server_api_key);
-            if (!is_array($installations))
+        return Yata_Monitoring::yata_monitoring_cache($cache_key, function () use ($installations) {
+            $all_vulnerability = [];
+            $all_installations_in_order = [];
+
+            $all_servers = get_option('yata_monitoring_servers_data', []);
+            if (!is_array($all_servers)) {
+                $all_servers = [];
+            }
+
+            foreach ($all_servers as $server_data)
             {
-                $installations = [];
+                $server_url = $server_data['url'] ?? 'Inconnu';
+                $server_api_key = $server_data['api_key'] ?? 'Inconnu';
+
+                $all_vulnerability[$server_api_key] = self::yata_monitoring_sites_request($server_url, '/api/modules/wp-toolkit/v1/vulnerabilities-checker', $server_api_key);
             }
 
             foreach ($installations as $installation)
@@ -46,130 +54,279 @@ class Yata_Monitoring_Sites
                 $installation_id = $installation['id'] ?? 'Inconnu';
                 $installation_title = $installation['title'] ?? 'Inconnu';
                 $installation_url = $installation['url'] ?? 'Inconnu';
+                $installation_risk_rank = '';
+                $installation_server_url = $installation['server_url'] ?? 'Inconnu';
+                $installation_server_api_key = $installation['server_api_key'] ?? 'Inconnu';
 
-                $all_installations[] = [
+                foreach ($all_vulnerability as $server_api_key => $vulnerability_data)
+                {
+                    if ($server_api_key !== $installation_server_api_key)
+                    {
+                        continue;
+                    }
+
+                    foreach ($vulnerability_data as $installation_vulnerability_data)
+                    {
+                        if ($installation_vulnerability_data['id'] == $installation_id)
+                        {
+                            $vulnerability_core = $installation_vulnerability_data['core'] ?? [];
+                            $installation_risk_rank = $vulnerability_core['vulnerabilities'][0]['riskRank'] ?? 'Inconnu';
+                        }
+                    }
+                }
+
+                $new_data = [
                     'id' => $installation_id,
                     'title' => $installation_title,
                     'url' => $installation_url,
-                    'server_url' => $server_url,
-                    'server_api_key' => $server_api_key
+                    'risk_rank' => $installation_risk_rank,
+                    'server_url' => $installation_server_url,
+                    'server_api_key' => $installation_server_api_key,
                 ];
+
+                if ($installation_risk_rank === 'high')
+                {
+                    $all_installations_in_order[] = $new_data;
+                } elseif ($installation_risk_rank === 'medium')
+                {
+                    $all_installations_in_order[] = $new_data;
+                } elseif ($installation_risk_rank === 'low')
+                {
+                    $all_installations_in_order[] = $new_data;
+                }
             }
 
-            return $all_installations;
+            return $all_installations_in_order;
         }, 1 * HOUR_IN_SECONDS);
 
     }
 
-    // Retourne les installations de tout les serveurs
-    public static function yata_monitoring_get_all_installations()
-    {
 
-        $all_servers_data = get_option('yata_monitoring_servers_data', []);
-        if (!is_array($all_servers_data))
-        {
-            $all_servers_data = [];
-        }
+    // Recupere les installations d'un serveur
+    public static function yata_monitoring_installations_get($server_url, $server_api_key)
+    {
 
         $all_installations = [];
 
-        foreach ($all_servers_data as $server)
+        $installations = self::yata_monitoring_sites_request($server_url, '/api/modules/wp-toolkit/v1/installations?sortBy=ownerName', $server_api_key);
+        if (!is_array($installations))
         {
-
-            $id = $server['id'] ?? 'Inconnu';
-            $url = $server['url'] ?? 'Inconnu';
-            $api_key = $server['api_key'] ?? 'Inconnu';
-
-            $installations = self::yata_monitoring_installations_get($url, $api_key);
-            if (!is_array($installations))
-            {
-                $installations = [];
-            }
-
-            $all_installations = $installations;
+            $installations = [];
         }
 
-        return [
-            'installations' => $all_installations
-        ];
+        // $installations = array(
+        //     array(
+        //         'id' => "1",
+        //         'title' => "Test",
+        //         'url' => "https://test.com",
+        //     ),
+        // );
+
+        foreach ($installations as $installation)
+        {
+            
+            $installation_id = $installation['id'] ?? 'Inconnu';
+            $installation_title = $installation['title'] ?? 'Inconnu';
+            $installation_url = $installation['url'] ?? 'Inconnu';
+            $installation_server_url = $server_url;
+            $installation_server_api_key = $server_api_key;
+
+            $new_data = [
+                'id' => $installation_id,
+                'title' => $installation_title,
+                'url' => $installation_url,
+                'server_url' => $installation_server_url,
+                'server_api_key' => $installation_server_api_key,
+            ];
+
+            $all_installations[] = $new_data;
+        }
+
+
+        return $all_installations;
 
     }
 
-
-    public static function yata_monitoring_page_get_data($page_number, $items_per_page, $all_installations, $total_installations, $total_pages)
+    
+    // Retourne les installations de tous les serveurs
+    public static function yata_monitoring_get_all_installations()
     {
+        $all_servers = get_option('yata_monitoring_servers_data', []);
+        if (!is_array($all_servers)) {
+            $all_servers = [];
+        }
 
-        $cache_key = Yata_Monitoring::yata_monitoring_get_page_cache_key($page_number);
+        $cache_key = 'yata_monitoring_installations';
 
-        return Yata_Monitoring::yata_monitoring_cache($cache_key, function () use($page_number, $items_per_page, $all_installations, $total_installations, $total_pages)
-        {
+        return Yata_Monitoring::yata_monitoring_cache($cache_key, function () use ($all_servers) {
+            $all_installations = [];
 
+            // Recupere les installations de chaque serveur
+            foreach ($all_servers as $server_data) {
+                $server_url = $server_data['url'] ?? 'Inconnu';
+                $server_api_key = $server_data['api_key'] ?? 'Inconnu';
 
-            if ($page_number > $total_pages)
-            {
-                $page_number = $total_pages; 
+                if ($server_url === '' || $server_api_key === '') {
+                    continue;
+                }
+
+                $server_installations = self::yata_monitoring_installations_get($server_url, $server_api_key);
+
+                foreach ($server_installations as $installation) {
+                    $all_installations[] = $installation;
+                }
             }
 
-            $start_index = ($page_number - 1) * $items_per_page; // L'index de depart pour couper le tableau
-            $page_installations = array_slice($all_installations, $start_index, $items_per_page); // Installations de la page (10)
-            $page_data = [];
+            $installations_in_order = self::yata_monitoring_vulnerability_order_get($all_installations);
+            
+            return $installations_in_order;
+        }, HOUR_IN_SECONDS);
+    }
 
-            foreach ($page_installations as $installation)
+
+    // Recupere les infos plugins/themes
+    public static function yata_monitoring_updates_get($installations)
+    {
+
+        $cache_key = 'yata_monitoring_updates';
+
+        return Yata_Monitoring::yata_monitoring_cache($cache_key, function () use ($installations) {
+            $all_updates = [];
+            $all_plugins = [];
+            $all_themes = [];
+            $all_wordpress = []; // Infos wordpress
+
+            $all_servers = get_option('yata_monitoring_servers_data', []);
+            if (!is_array($all_servers)) {
+                $all_servers = [];
+            }
+
+            foreach ($all_servers as $server_data)
+            {
+                $server_url = $server_data['url'] ?? 'Inconnu';
+                $server_api_key = $server_data['api_key'] ?? 'Inconnu';
+
+                $all_updates[$server_api_key] = self::yata_monitoring_sites_request($server_url, '/api/modules/wp-toolkit/v1/updates-checker', $server_api_key);
+            }
+
+            foreach ($installations as $installation)
             {
                 $installation_id = $installation['id'] ?? 'Inconnu';
-                $installation_title = $installation['title'] ?? 'Inconnu';
                 $installation_url = $installation['url'] ?? 'Inconnu';
                 $installation_server_url = $installation['server_url'] ?? 'Inconnu';
                 $installation_server_api_key = $installation['server_api_key'] ?? 'Inconnu';
+                $installation_wordpress_version = 'Inconnu';
+                $installation_wordpress_next_version = 'A Jour';
+                $installation_plugins = [];
+                $installation_themes = [];
 
-                $vulnerability_array = self::yata_monitoring_sites_request($installation_server_url, '/api/modules/wp-toolkit/v1/vulnerabilities-checker?installationsIds%5B%5D=' . urlencode($installation_id), $installation_server_api_key);
-                $vulnerability = $vulnerability_array[0] ?? [];
-                $updates_array = self::yata_monitoring_sites_request($installation_server_url, '/api/modules/wp-toolkit/v1/updates-checker?installationsIds%5B%5D=' . urlencode($installation_id), $installation_server_api_key);
-                $updates = $updates_array[0] ?? [];
-
-                $risk_rank = $vulnerability['core']['vulnerabilities'][0]['riskRank'] ?? 'Inconnu';
-                $wordpress_current_version = $updates['core']['version'] ?? 'Inconnu';
-                $wordpress_next_version = $updates['core']['availableVersion'] ?? 'A jour';
-
-                $plugins_array = [];
-                $themes_array = [];
-
-                foreach ($updates['plugins'] as $plugin)
+                foreach ($all_updates as $server_api_key => $updates_data)
                 {
-                    $plugins_array[] = [
-                        'slug' => $plugin['slug'],
-                        'name' => $plugin['title'],
-                        'url' => $installation_url,
-                        'version' => $plugin['version'],
-                        'next_version' => $plugin['availableVersion'],
+
+                    if ($server_api_key !== $installation_server_api_key)
+                    {
+                        continue;
+                    }
+
+                    foreach ($updates_data as $installation_updates_data)
+                    {
+                        if (!isset($installation_updates_data['id']))
+                        {
+                            continue;
+                        }
+
+                        if ($installation_updates_data['id'] == $installation_id)
+                        {
+                            $updates_core = $installation_updates_data['core'] ?? [];
+                            $installation_wordpress_version = $updates_core['version'] ?? 'Inconnu';
+                            $installation_wordpress_next_version = $updates_core['availableVersion'] ?? 'A Jour';
+
+                            $installation_plugins = $installation_updates_data['plugins'] ?? [];
+                            $installation_themes = $installation_updates_data['themes'] ?? [];
+                        }
+                    }
+                }
+
+                foreach ($installation_plugins as $plugin)
+                {
+                    $plugin_slug = $plugin['slug'] ?? 'Inconnu';
+                    $plugin_name = $plugin['title'] ?? 'Inconnu';
+                    $plugin_website_url = $installation_url;
+                    $plugin_version = $plugin['version'] ?? 'Inconnu';
+                    $plugin_next_version = $plugin['availableVersion'] ?? 'A Jour';
+                    $plugin_server_url = $installation_server_url;
+
+                    if ($plugin_next_version === 'A Jour')
+                    {
+                        continue;
+                    }
+
+                    $all_plugins[] = [
+                        'slug' => $plugin_slug,
+                        'name' => $plugin_name,
+                        'url' => $plugin_website_url,
+                        'version' => $plugin_version,
+                        'next_version' => $plugin_next_version,
+                        'server_url' => $plugin_server_url,
                     ];
                 }
 
-                foreach ($updates['themes'] as $theme)
+                foreach ($installation_themes as $theme)
                 {
-                    $themes_array[] = [
-                        'slug' => $theme['slug'],
-                        'name' => $theme['title'],
-                        'url' => $installation_url,
-                        'version' => $theme['version'],
-                        'next_version' => $theme['availableVersion'],
+                    $theme_slug = $theme['slug'] ?? 'Inconnu';
+                    $theme_name = $theme['title'] ?? 'Inconnu';
+                    $theme_website_url = $installation_url;
+                    $theme_version = $theme['version'] ?? 'Inconnu';
+                    $theme_next_version = $theme['availableVersion'] ?? 'A Jour';
+                    $theme_server_url = $installation_server_url;
+
+                    if ($theme_next_version === 'A Jour')
+                    {
+                        continue;
+                    }
+
+                    $all_themes[] = [
+                        'slug' => $theme_slug,
+                        'name' => $theme_name,
+                        'url' => $theme_website_url,
+                        'version' => $theme_version,
+                        'next_version' => $theme_next_version,
+                        'server_url' => $theme_server_url,
                     ];
                 }
 
-                $page_data[] = [
-                    'id' => $installation_id,
-                    'title' => $installation_title,
-                    'url' => $installation_url,
-                    'risk_rank' => $risk_rank,
-                    'wordpress_current_version' => $wordpress_current_version,
-                    'wordpress_next_version' => $wordpress_next_version,
-                    'plugins' => $plugins_array,
-                    'themes' => $themes_array,
+                $all_wordpress[$installation_id] = [
+                    'version' => $installation_wordpress_version,
+                    'next_version' => $installation_wordpress_next_version,
                 ];
             }
+
+            return [
+                'plugins' => $all_plugins,
+                'themes' => $all_themes,
+                'wordpress' => $all_wordpress,
+            ];
+        }, 1 * HOUR_IN_SECONDS);
+        
+    }
+
+
+    // Retourne les donne necessaire a une page definis
+    public static function yata_monitoring_page_get_data($page_number, $page_installations, $page_plugins, $page_themes)
+    {
+
+        $cache_key = 'yata_monitoring_page_' . $page_number;
+        // delete_transient($cache_key);
+
+        return Yata_Monitoring::yata_monitoring_cache($cache_key, function () use($page_installations, $page_plugins, $page_themes)
+        {
+            $page_data = [
+                'installations' => $page_installations,
+                'plugins' => $page_plugins,
+                'themes' => $page_themes,
+            ];
             
             return $page_data;
-            
         }, 1 * HOUR_IN_SECONDS);
             
     }
@@ -179,16 +336,38 @@ class Yata_Monitoring_Sites
     public static function yata_monitoring_sites_callback()
     {
 
-        $page = isset($_GET['tablepage']) && is_numeric($_GET['tablepage']) && $_GET['tablepage'] > 0 ? (int)$_GET['tablepage'] : 1;
-        $items_per_page = 10; // Nombre d'element par page
+        // Yata_Monitoring::yata_monitoring_cache_clear();
+        
+        $items_per_page = 10;
+        $page = isset($_GET['tablepage']) && (int) $_GET['tablepage'] > 0 ? (int) $_GET['tablepage'] : 1;
 
-        $data = self::yata_monitoring_get_all_installations();
-        $all_installations = $data['installations']; // Installation de tous les serveurs
-        $total_installations = count($all_installations); // Nombre total d'install
-        $total_pages = max(1, ceil($total_installations / $items_per_page)); // Nombre total de page
+        $all_installations = self::yata_monitoring_get_all_installations();
+        $all_updates = self::yata_monitoring_updates_get($all_installations);
+        $all_plugins = $all_updates['plugins'] ?? [];
+        $all_themes = $all_updates['themes'] ?? [];
 
-        $page_data = self::yata_monitoring_page_get_data($page, $items_per_page, $all_installations, $total_installations, $total_pages);
-        $risk_labels = [ "low" => "Faible", "medium" => "Moyen", "high" => "Elevé" ]; ?>
+        $total_installations = count($all_installations);
+        $total_pages = max(1, (int) ceil($total_installations / $items_per_page));
+
+        if ($page > $total_pages) {
+            $page = $total_pages;
+        }
+
+        $start_index = ($page - 1) * $items_per_page;
+        $page_installations = array_slice($all_installations, $start_index, $items_per_page);
+        $page_plugins = array_slice($all_plugins, $start_index, $items_per_page);
+        $page_themes = array_slice($all_themes, $start_index, $items_per_page);
+
+        $page_data = self::yata_monitoring_page_get_data($page, $page_installations, $page_plugins, $page_themes);
+        $page_installations_data = $page_data['installations'] ?? [];
+        $page_plugins_data = $page_data['plugins'] ?? [];
+        $page_themes_data = $page_data['themes'] ?? [];
+
+        $risk_labels = [
+            "low" => "Faible",
+            "medium" => "Moyen",
+            "high" => "Elevé"
+        ]; ?>
 
         <div class="yata-monitoring">
             <!-- LISTE DES SITES (Vulnerabilite) -->
@@ -196,7 +375,6 @@ class Yata_Monitoring_Sites
                 
                 <div class="yata-monitoring-table-header">
                     <h1>Liste des sites</h1>
-                    <button class="btn">Tout mettre a jour</button>
                 </div>
 
                 <div class="yata-monitoring-table-scroll">
@@ -214,31 +392,40 @@ class Yata_Monitoring_Sites
                         </thead>
 
                         <tbody>
-                            <?php foreach ($page_data as $data) :
-                                $id = $data['id'] ?? 'Inconnu';
-                                $title = $data['title'] ?? 'Inconnu';
-                                $url = $data['url'] ?? 'Inconnu';
-                                $risk_rank = $data['risk_rank'] ?? 'Inconnu';
-                                $wordpress_current_version = $data['wordpress_current_version'] ?? 'Inconnu';
-                                $wordpress_next_version = $data['wordpress_next_version'] ?? 'Inconnu'; ?>
-
+                            <?php if (empty($page_installations_data)) : ?>
                                 <tr>
-                                    <td><?php echo esc_html($id); ?></td>
-                                    <td><?php echo esc_html($title); ?></td>
-                                    <td><a href="<?php echo esc_url($url); ?>"><?php echo esc_url($url); ?></a></td>
-                                    <td><span class="yata-monitoring-risk yata-monitoring-risk--<?php echo esc_attr($risk_rank); ?>"><?php echo esc_html($risk_labels[$risk_rank]); ?></span></td>
-                                    <td><?php echo esc_html($wordpress_current_version); ?></td>
-                                    <td><?php echo esc_html($wordpress_next_version); ?></td>
-                                    <td><button class="btn">Supprimer</button></td>
+                                    <td colspan="7">Aucun site trouvé</td>
                                 </tr>
-                            <?php endforeach; ?>
+                            <?php else : ?>
+                                <?php foreach ($page_installations_data as $installation) :
+                                    $id = $installation['id'] ?? 'Inconnu';
+                                    $title = $installation['title'] ?? 'Inconnu';
+                                    $url = $installation['url'] ?? 'Inconnu';
+                                    $risk_rank = $installation['risk_rank'] ?? 'Inconnu';
+                                    $wordpress_version = $all_updates['wordpress'][$id]['version'] ?? 'Inconnu';
+                                    $wordpress_next_version = $all_updates['wordpress'][$id]['next_version'] ?? 'A Jour';
+
+                                    $server_url = $installation['server_url'] ?? 'Inconnu';
+                                    $final_url = $server_url . "/smb/web/overview/id/" . $id . "/type/installation"; ?>
+
+                                    <tr>
+                                        <td><?php echo esc_html($id); ?></td>
+                                        <td><?php echo esc_html($title); ?></td>
+                                        <td><a href="<?php echo esc_url($url); ?>"><?php echo esc_url($url); ?></a></td>
+                                        <td><span class="yata-monitoring-risk yata-monitoring-risk--<?php echo esc_attr($risk_rank); ?>"><?php echo esc_html($risk_labels[$risk_rank] ?? 'Inconnu'); ?></span></td>
+                                        <td><?php echo esc_html($wordpress_version); ?></td>
+                                        <td><?php echo esc_html($wordpress_next_version); ?></td>
+                                        <td><a href="<?php echo esc_url($final_url); ?>" class="btn">Mettre a jour</a></td>
+                                    </tr>
+                                <?php endforeach; ?>
+                            <?php endif; ?>
                         </tbody>
                     </table>
                 </div>
 
                 <div class="pagination">
-                    <?php for ($i = 1; $i <= $total_pages; $i++): ?>
-                        <a href="?page=yata-monitoring-sites&tablepage=<?= $i ?>" class="<?= $i === $page ? 'active' : '' ?>"><?= $i ?></a>
+                    <?php for ($i = 1; $i <= $total_pages; $i++) : ?>
+                        <a href="?page=yata-monitoring-sites&tablepage=<?= $i; ?>" class="<?= $i === $page ? 'active' : ''; ?>"><?= $i; ?></a>
                     <?php endfor; ?>
                 </div>
                 
@@ -249,7 +436,6 @@ class Yata_Monitoring_Sites
 
                 <div class="yata-monitoring-table-header">
                     <h1>Mise a jour (Plugins)</h1>
-                    <button class="btn">Tout mettre a jour</button>
                 </div>
 
                 <div class="yata-monitoring-table-scroll">
@@ -265,18 +451,20 @@ class Yata_Monitoring_Sites
                             </tr>
                         </thead>
                         <tbody>
-                            <?php foreach ($page_data as $data):
-                                foreach ($data['plugins'] as $plugin) :
+                            <?php if (empty($page_plugins_data)) : ?>
+                                <tr>
+                                    <td colspan="6">Tous les plugins de cette page sont a jour</td>
+                                </tr>
+                            <?php else : ?>
+                                <?php foreach ($page_plugins_data as $plugin) :
                                     $slug = $plugin['slug'] ?? 'Inconnu';
                                     $name = $plugin['name'] ?? 'Inconnu';
                                     $site_url = $plugin['url'] ?? 'Inconnu';
                                     $version = $plugin['version'] ?? 'Inconnu';
                                     $next_version = $plugin['next_version'] ?? 'Inconnu';
 
-                                    if ($next_version === "Inconnu")
-                                    {
-                                        continue;
-                                    } ?>
+                                    $server_url = $plugin['server_url'] ?? 'Inconnu';
+                                    $final_url = $server_url . "/api/v2/?urls.primaryName=WP+Toolkit+REST+API#/Updater/launchUpdate"; ?>
 
                                     <tr>
                                         <td><?php echo esc_html($slug); ?></td>
@@ -284,10 +472,10 @@ class Yata_Monitoring_Sites
                                         <td><a href="<?php echo esc_url($site_url); ?>"><?php echo esc_url($site_url); ?></a></td>
                                         <td><?php echo esc_html($version); ?></td>
                                         <td><?php echo esc_html($next_version); ?></td>
-                                        <td><button class="btn">Mettre a jour</button></td>
+                                        <td><a href="<?php echo esc_url($final_url); ?>" class="btn">Mettre a jour</a></td>
                                     </tr>
-                                <?php endforeach; ?>
-                            <?php endforeach; ?>
+                                <?php endforeach; ?>   
+                            <?php endif; ?>
                         </tbody>
                     </table>
                 </div>
@@ -314,29 +502,31 @@ class Yata_Monitoring_Sites
                             </tr>
                         </thead>
                         <tbody>
-                            <?php foreach($page_data as $data) :
-                                foreach ($data['themes'] as $theme) :
+                            <?php if (empty($page_themes_data)) : ?>
+                                <tr>
+                                    <td colspan="6">Tous les themes de cette page sont a jour</td>
+                                </tr>
+                            <?php else : ?>
+                                <?php foreach($page_themes_data as $theme) :
                                     $slug = $theme['slug'] ?? 'Inconnu';
                                     $name = $theme['name'] ?? 'Inconnu';
                                     $site_url = $theme['url'] ?? 'Inconnu';
                                     $version = $theme['version'] ?? 'Inconnu';
-                                    $next_version = $theme['availableVersion'] ?? 'Inconnu';
+                                    $next_version = $theme['next_version'] ?? 'Inconnu';
 
-                                    if ($next_version === "Inconnu")
-                                    {
-                                        continue;
-                                    } ?>
+                                    $server_url = $theme['server_url'] ?? 'Inconnu';
+                                    $final_url = $server_url . "/api/v2/?urls.primaryName=WP+Toolkit+REST+API#/Updater/launchUpdate"; ?>
                                     
                                     <tr>
                                         <td><?php echo esc_html($slug); ?></td>
                                         <td><?php echo esc_html($name); ?></td>
-                                        <td><?php echo esc_url($site_url); ?></td>
+                                        <td><a href="<?php echo esc_url($site_url); ?>"><?php echo esc_url($site_url); ?></a></td>
                                         <td><?php echo esc_html($version); ?></td>
                                         <td><?php echo esc_html($next_version); ?></td>
-                                        <td><button class="btn">Mettre a jour</button></td>
+                                        <td><a href="<?php echo esc_url($final_url); ?>" class="btn">Mettre a jour</a></td>
                                     </tr>
                                 <?php endforeach; ?>
-                            <?php endforeach; ?>
+                            <?php endif; ?>
                         </tbody>
                     </table>
                 </div>
